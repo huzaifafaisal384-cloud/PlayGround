@@ -1,0 +1,13 @@
+import pkg from '/home/runner/.local/share/omgithub-playwright/node_modules/playwright-core/index.js';
+const { chromium } = pkg;
+const browser = await chromium.launch({headless:true, executablePath:'/usr/bin/chromium', args:['--no-sandbox']});
+const page = await browser.newPage({viewport:{width:1280,height:720}});
+await page.goto('http://localhost:3002',{waitUntil:'networkidle'});
+await page.screenshot({path:'screenshots/menu.jpg',type:'jpeg',quality:80});
+await page.click('#start');
+await page.keyboard.down('ArrowUp');
+await page.waitForTimeout(1800);
+await page.keyboard.up('ArrowUp');
+await page.screenshot({path:'screenshots/race.jpg',type:'jpeg',quality:80});
+console.log(await page.title(), await page.locator('#kph').textContent());
+await browser.close();
