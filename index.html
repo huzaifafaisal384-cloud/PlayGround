@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Midnight Run</title>
+  <style>
+    :root { --pink:#ff3ea5; --cyan:#42e8ff; --yellow:#ffd84d; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#070b14; color:#fff; font-family:Inter,system-ui,-apple-system,sans-serif; }
+    #game { position:relative; width:100%; height:100%; overflow:hidden; background:linear-gradient(#10152c 0%,#090d1b 62%,#05070d 100%); }
+    canvas { display:block; width:100%; height:100%; }
+    .grain { pointer-events:none; position:absolute; inset:0; opacity:.07; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E"); }
+    #hud { position:absolute; inset:0; pointer-events:none; z-index:5; }
+    .topbar { position:absolute; top:max(18px,env(safe-area-inset-top)); left:22px; right:22px; display:flex; justify-content:space-between; align-items:flex-start; }
+    .brand { font-weight:900; letter-spacing:3px; font-size:14px; text-transform:uppercase; text-shadow:0 2px 12px #000; }
+    .brand b { color:var(--pink); }
+    .scorebox { text-align:right; }
+    .scorebox .label { font-size:9px; letter-spacing:3px; color:#aeb5c8; }
+    .scorebox .score { font-size:29px; line-height:1; font-weight:900; font-style:italic; }
+    .speedbox { position:absolute; left:28px; bottom:34px; }
+    .speed { font-size:48px; line-height:.85; font-weight:900; font-style:italic; letter-spacing:-3px; }
+    .speed small { font-size:12px; letter-spacing:1px; margin-left:5px; color:#9da5bd; }
+    .mult { margin-top:10px; display:flex; gap:5px; align-items:center; font-size:11px; font-weight:800; }
+    .mult i { width:7px; height:7px; border-radius:50%; background:#424858; }
+    .mult i.on { background:var(--pink); box-shadow:0 0 10px var(--pink); }
+    #controls { position:absolute; z-index:8; inset:0; pointer-events:none; }
+    .control { position:absolute; bottom:max(22px,env(safe-area-inset-bottom)); width:78px; height:78px; border-radius:50%; border:1px solid rgba(255,255,255,.18); background:rgba(13,17,31,.38); backdrop-filter:blur(8px); color:white; font-size:29px; pointer-events:auto; user-select:none; touch-action:none; box-shadow:inset 0 0 24px rgba(255,255,255,.03); }
+    .control:active,.control.active { background:rgba(255,62,165,.25); border-color:rgba(255,62,165,.8); }
+    #left { left:max(22px,env(safe-area-inset-left)); } #right { left:max(112px,calc(env(safe-area-inset-left) + 112px)); }
+    #brake { right:max(112px,calc(env(safe-area-inset-right) + 112px)); } #boost { right:max(22px,env(safe-area-inset-right)); color:var(--yellow); }
+    #menu { position:absolute; z-index:20; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 50% 58%,rgba(39,48,82,.18),rgba(4,7,14,.78) 58%,rgba(4,6,12,.96)); transition:.35s; }
+    #menu.hide { opacity:0; pointer-events:none; }
+    .panel { width:min(420px,calc(100% - 40px)); text-align:center; }
+    .eyebrow { color:var(--pink); letter-spacing:7px; font-size:10px; font-weight:900; }
+    h1 { margin:12px 0 4px; font-size:clamp(42px,10vw,78px); line-height:.86; letter-spacing:-5px; font-style:italic; text-transform:uppercase; transform:skew(-7deg); text-shadow:0 10px 35px rgba(0,0,0,.8); }
+    h1 span { color:var(--pink); }
+    .tag { color:#8f97ac; font-size:11px; letter-spacing:2px; margin:18px 0 24px; }
+    .cars { display:flex; justify-content:center; gap:10px; margin-bottom:22px; }
+    .carpick { width:92px; height:64px; border:1px solid rgba(255,255,255,.12); border-radius:10px; background:rgba(255,255,255,.035); cursor:pointer; position:relative; overflow:hidden; }
+    .carpick.selected { border-color:var(--pink); box-shadow:0 0 22px rgba(255,62,165,.18); background:rgba(255,62,165,.08); }
+    .carpick svg { width:100%; height:100%; }
+    .carpick i { position:absolute; bottom:5px; width:100%; left:0; font-size:8px; letter-spacing:1px; font-style:normal; color:#bec4d4; }
+    #start { border:0; border-radius:3px; height:54px; width:210px; background:var(--pink); color:white; font-weight:900; font-style:italic; letter-spacing:2px; box-shadow:0 10px 35px rgba(255,62,165,.28); cursor:pointer; }
+    #gameover { display:none; position:absolute; z-index:15; inset:0; align-items:center; justify-content:center; background:rgba(5,7,14,.62); backdrop-filter:blur(5px); }
+    #gameover.show { display:flex; }
+    .overpanel { text-align:center; }.overpanel h2 { font-size:52px; margin:0 0 5px; font-style:italic; }.overpanel p { color:#adb4c6; }
+    @media (hover:hover) and (pointer:fine) { #controls { opacity:.2; } }
+    @media (max-width:600px){ .topbar { left:14px; right:14px; }.speedbox { left:16px; bottom:108px; }.speed { font-size:38px }.control { width:64px;height:64px}#right { left:94px }#brake { right:94px } }
+  </style>
+</head>
+<body>
+<div id="game"><canvas id="canvas"></canvas><div class="grain"></div>
+  <div id="hud"><div class="topbar"><div class="brand">MIDNIGHT <b>RUN</b></div><div class="scorebox"><div class="label">DISTANCE</div><div class="score" id="score">0000</div></div></div>
+    <div class="speedbox"><div class="speed"><span id="speed">0</span><small>KM/H</small></div><div class="mult"><span>DRIFT</span><i></i><i></i><i></i><i></i><i></i></div></div>
+  </div>
+  <div id="controls"><button id="left" class="control" aria-label="Turn left">‹</button><button id="right" class="control" aria-label="Turn right">›</button><button id="brake" class="control" aria-label="Brake">▾</button><button id="boost" class="control" aria-label="Boost">⚡</button></div>
+  <div id="menu"><div class="panel"><div class="eyebrow">NIGHT CIRCUIT</div><h1>MIDNIGHT<br><span>RUN</span></h1><div class="tag">CHOOSE YOUR MACHINE</div><div class="cars">
+    <div class="carpick selected" data-color="#ff3ea5"><svg viewBox="0 0 100 60"><path d="M17 39l10-17 18-8h20l16 10 12 15z" fill="#ff3ea5"/><path d="M28 25l17-7h17l12 8z" fill="#16182c"/><circle cx="27" cy="39" r="9" fill="#090b12"/><circle cx="73" cy="39" r="9" fill="#090b12"/></svg><i>PHANTOM</i></div>
+    <div class="carpick" data-color="#42e8ff"><svg viewBox="0 0 100 60"><path d="M17 39l10-17 18-8h20l16 10 12 15z" fill="#42e8ff"/><path d="M28 25l17-7h17l12 8z" fill="#16182c"/><circle cx="27" cy="39" r="9" fill="#090b12"/><circle cx="73" cy="39" r="9" fill="#090b12"/></svg><i>VOLT</i></div>
+    <div class="carpick" data-color="#ffd84d"><svg viewBox="0 0 100 60"><path d="M17 39l10-17 18-8h20l16 10 12 15z" fill="#ffd84d"/><path d="M28 25l17-7h17l12 8z" fill="#16182c"/><circle cx="27" cy="39" r="9" fill="#090b12"/><circle cx="73" cy="39" r="9" fill="#090b12"/></svg><i>VIPER</i></div>
+  </div><button id="start">START RUN</button></div></div>
+  <div id="gameover"><div class="overpanel"><h2>WRECKED</h2><p id="final">Distance 0 m</p><button id="restart" class="control" style="position:static;width:140px;height:44px;border-radius:4px;font-size:12px;font-weight:900">RUN AGAIN</button></div></div>
+</div>
+<script src="game.js"></script>
+</body></html>
